@@ -4,7 +4,15 @@ import { isoOf, serialOf } from './util.js';
 const LOG_SHEET = 'سجل الإنتاج';
 const LISTS_SHEET = 'قوائم';
 const clean = (v) => (v === undefined || v === null ? '' : String(v).trim());
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const num = (v) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string' && v.trim()) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+};
+const shiftNo = (v) => num(v) ?? ({ 'الأولى': 1, 'الثانية': 2, 'الثالثة': 3 }[clean(v)] ?? null);
 
 export const keyOf = (iso, machine, shift) => `${iso}_${machine}_${shift}`;
 
@@ -56,8 +64,9 @@ export const loadWorkbook = async () => {
   store.base = new Map();
   for (const r of log) {
     const [, b, , d, e, f, g, h, i, j, , , m, , o, p] = r;
-    if (typeof b !== 'number' || typeof d !== 'number' || typeof e !== 'number') continue;
-    const row = toRow({ iso: isoOf(Math.round(b)), machine: d, shift: e, weaver: clean(f), a1: clean(g), a2: clean(h), out: num(i), note: clean(j), reason: clean(o), dt: num(p) || 0, tab: clean(m) === 'نعم' });
+    const date = num(b), machine = num(d), shift = shiftNo(e);
+    if (date === null || machine === null || shift === null) continue;
+    const row = toRow({ iso: isoOf(Math.round(date)), machine, shift, weaver: clean(f), a1: clean(g), a2: clean(h), out: num(i), note: clean(j), reason: clean(o), dt: num(p) || 0, tab: clean(m) === 'نعم' });
     store.base.set(row.key, [...(store.base.get(row.key) || []), row]); // التكرار بيتحسب زي الإكسل بالظبط
   }
   // قوائم: الماكينات والنساجين والمساعدين من صف 3، وأسباب العطلات من صف 2 (G2)
